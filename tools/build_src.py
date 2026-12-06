@@ -1,4 +1,6 @@
 import sys,os,pickle,json,re; sys.path.insert(0,'tools')
+if hasattr(sys.stdout, 'reconfigure'):
+  sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 from pmlz import decompress
 exec(open('tools/extract.py',encoding='utf-8').read())
 exec(open('tools/tok2.py',encoding='utf-8').read())

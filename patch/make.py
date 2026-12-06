@@ -1,5 +1,7 @@
 """Full build: original ROM -> English ROM (engine, font, text)."""
 import sys, os
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 os.chdir(ROOT)                                  # the helper scripts in tools/ use paths relative to the repo root
 sys.path.insert(0, os.path.join(ROOT, 'patch')); sys.path.insert(0, os.path.join(ROOT, 'tools'))

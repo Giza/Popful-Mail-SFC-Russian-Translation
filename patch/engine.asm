@@ -289,19 +289,19 @@ DigitChar:                                ; A = ASCII digit or ' ' (zero-suppres
     RTL                                   ; leading blanks are dropped; the English text supplies spacing
 +   JML BodyChar
 
-; ---- shop / save yes-no box ($00:EA1C draws it with immediate tile words): YES / NO in the menu font
-org $00EA57 : dw $2C39        ; Y   (selected row uses palette 3)
-org $00EA5D : dw $2C25        ; E
-org $00EA63 : dw $2C33        ; S
-org $00EA72 : dw $202E        ; N
-org $00EA78 : dw $202F        ; O
-org $00EA7E : dw $2020        ;
-org $00EA86 : dw $2039        ; Y   (NO selected)
-org $00EA8C : dw $2025        ; E
-org $00EA92 : dw $2033        ; S
-org $00EAA1 : dw $2C2E        ; N
-org $00EAA7 : dw $2C2F        ; O
-org $00EAAD : dw $2C20        ;
+; ---- shop / save yes-no box ($00:EA1C draws it with immediate tile words): ДА / НЕТ in the menu font
+org $00EA57 : dw $2C82        ; Д   (selected row uses palette 3)
+org $00EA5D : dw $2C21        ; А
+org $00EA63 : dw $2C20        ;
+org $00EA72 : dw $2028        ; Н
+org $00EA78 : dw $2025        ; Е
+org $00EA7E : dw $2034        ; Т
+org $00EA86 : dw $2082        ; Д   (НЕТ selected)
+org $00EA8C : dw $2021        ; А
+org $00EA92 : dw $2020        ;
+org $00EAA1 : dw $2C28        ; Н
+org $00EAA7 : dw $2C25        ; Е
+org $00EAAD : dw $2C34        ; Т
 
 ; ---- play time: minutes keep their leading zero ("2:01", not "2: 1")
 ; the number printer leaves a space for a leading zero; A is 16-bit here, low byte = tens digit
@@ -366,7 +366,7 @@ StatusLabel:                  ; 8-bit A/X/Y; the caller has already pushed $0736
     LDA $0732 : PHA
     LDA $0733 : PHA
     LDA #$20 : STA $0736
-    LDA #$20 : STA $0731
+    STZ $0731
     LDA.b #StatusLabels : STA $0732
     LDA.b #StatusLabels>>8 : STA $0733
     LDA $0202 : ASL : STA $0730
@@ -381,9 +381,9 @@ StatusLabel:                  ; 8-bit A/X/Y; the caller has already pushed $0736
     RTL
 StatusLabels:
     dw .mail, .tatto, .gaw, .blank
-.mail:  db "SWORD ", 0
-.tatto: db "M.ROD ", 0     ; the period sits at the left of its tile, so no space after it
-.gaw:   db "ATTACK", 0
+.mail:  db $2F, $30, $89, $83, $85, $25, 0   ; ОРУЖИЕ
+.tatto: db $88, $2F, $23, $2F, $38, $20, 0   ; ПОСОХ
+.gaw:   db $21, $34, $21, $2B, $21, $20, 0   ; АТАКА
 .blank: db "     ", 0
 
 ; ---- Castle Alcazar story scroll (scene 17#7): English line builder

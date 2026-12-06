@@ -1,4 +1,6 @@
 import sys, os, json, glob, pickle
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, HERE)
 import insert as I
@@ -41,11 +43,15 @@ for line in open(os.path.join(HERE, 'condensed.tsv'), encoding='utf-8'):
     if line.strip() and not line.startswith('#'):
         k, v = line.rstrip('\n').split('\t', 1); CONDENSED[k] = v
 wrapped.update(CONDENSED)
+import ru_xlsx as _ru_xlsx
+_RU_DLG = _ru_xlsx.load_dialogue_ru()
 EXTRA = {}
 for line in open(os.path.join(HERE, 'extra_msgs.tsv'), encoding='utf-8'):
     if line.strip() and not line.startswith('#'):
         k, a, b, mid, en = line.rstrip('\n').split('\t')
         EXTRA.setdefault(k, []).append((int(a, 16), int(b, 16), mid)); wrapped[mid] = en
+if _RU_DLG:
+    wrapped.update(_RU_DLG)
 # the "more" arrow sits in the last cell of the last text row of a box that ends in a wait (▼):
 # keep that row to 28 letters when the box can be re-flowed without adding a line
 def _arrow(t):
@@ -104,13 +110,19 @@ _SK = {r['id']: r['sk'] for r in rows}
 for _k, _v in EXTRA.items():
     for _a, _b, _mid in _v: _SK[_mid] = _k
 _NO_CENTRE = ('17#4', '1A#0', '1F#0')
+_NARR_TAGS = ('【NARR】', '【Рассказчик】', '【Наре】', '【Автор】', '【ナレ】')
 def _is_narration(mid, t):
     if _SK.get(mid) in _NO_CENTRE: return False
-    if '【NARR】' in t: return True
+    if any(tag in t for tag in _NARR_TAGS): return True
     return '<18:' in t and not _re.search(r'【|\{\[|〔', t)
 def _centre_narration(mid, t):
     if not _is_narration(mid, t): return t
-    i = t.find('【NARR】'); i = i + len('【NARR】') if i >= 0 else 0
+    i = 0
+    for tag in _NARR_TAGS:
+        pos = t.find(tag)
+        if pos >= 0:
+            i = pos + len(tag)
+            break
     head, body = t[:i], t[i:]
     m = _re.search(r'【|\{\[|〔', body)                 # narration ends where a speaker takes over
     tail = body[m.start():] if m else ''; body = body[:m.start()] if m else body
@@ -121,7 +133,7 @@ def _centre_narration(mid, t):
         lead = _re.match(r'^((?:<[^>]*>|[§«»‹¦⇥ ]|⏸\d?)*)', p).group(1)
         rest = p[len(lead):]
         if _re.search(r'<(14|1C):[0-9a-f]+>$', lead):        # pointer bytes shown as kana belong to the 14/1C
-            j = _re.match(r'^[^\x00-\x7f]{1,2}', rest)
+            j = _re.match(r'^[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]{1,2}', rest)
             if j: lead += j.group(0); rest = rest[j.end():].lstrip(' ')
         if rest and '<18:' not in lead and '⇥' not in lead:
             p = lead.replace(' ', '') + '⇥' + rest

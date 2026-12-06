@@ -1,0 +1,1 @@
+python patch\fast_make.py build\popful_mail_ru.sfc build\popful_mail_ru_v2.sfc

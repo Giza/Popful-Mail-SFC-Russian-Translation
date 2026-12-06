@@ -3,12 +3,16 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from pmlz import decompress, compress
 from font_en import cell, G, logo_cells
 import shutil
-ASAR = os.environ.get('ASAR') or shutil.which('asar') or 'asar'          # Asar 1.91 (github.com/RPGHacker/asar)
+_LOCAL_ASAR = os.path.join(HERE, '..', 'tools', 'asar', 'asar.exe')
+ASAR = os.environ.get('ASAR') or (_LOCAL_ASAR if os.path.exists(_LOCAL_ASAR) else None) or shutil.which('asar') or 'asar'          # Asar 1.91 (github.com/RPGHacker/asar)
 SRC = os.environ.get('PM_ROM') or os.path.join(HERE, '..', 'rom', 'Popful Mail (Japan).sfc')
 
 def lorom(bank, addr): return bank * 0x8000 + (addr & 0x7FFF)
 
-# English character -> byte code (ASCII, but space/! moved off the control codes)
+_CYR_CHARS = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя№'
+_CYR_MAP = {ch: 0x85 + i for i, ch in enumerate(_CYR_CHARS)}
+
+# English + Russian character -> byte code (ASCII, but space/! moved off the control codes)
 def char_code(ch):
     if ch == ' ': return 0x00
     if ch == '!': return 0x01
@@ -17,6 +21,7 @@ def char_code(ch):
     if ch == '♪': return 0x82
     if ch == '◐': return 0x83          # Blacky's brand mark, left half
     if ch == '◑': return 0x84          # right half
+    if ch in _CYR_MAP: return _CYR_MAP[ch]
     if ch in '—–': return ord('-')
     if ch in '‘’': return ord("'")
     if ch in '“”': return ord('"')
@@ -67,6 +72,17 @@ def main(out_path):
         m = re.match(r'([0-9a-fA-F]{2}):([0-9a-fA-F]{4}) (\S+)', line.strip())
         if m: syms[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
     rom = bytearray(open(out_path, 'rb').read())
+
+    # --- patch portrait speaker names (PortNames: 3 x 6 bytes) from menus_and_names
+    import ru_xlsx as _rx
+    _menus = _rx.load_menus_ru()
+    if 'PortNames' in syms:
+        pn_addr = syms['PortNames']
+        pn_off = lorom((pn_addr >> 16) & 0xFF, pn_addr & 0xFFFF)
+        for idx, (jp_k, en_def) in enumerate((('メイル', 'Mail'), ('タット', 'Tatto'), ('ガウ', 'Gaw'))):
+            nm = _menus.get(('name', jp_k), en_def)[:6]
+            b = bytes(char_code(c) for c in nm).ljust(6, b'\x00')
+            rom[pn_off + idx * 6 : pn_off + (idx + 1) * 6] = b
 
     # --- font -> $21:8002 (pointer word at $21:8000)
     font_c = compress(build_font(bytes(rom)), rom[0x075F1D:0x075F1F])
@@ -203,6 +219,8 @@ def insert_all(out_path, syms):
     report.append(SP.do_credits(rom))
     if os.environ.get('PM_LOGO') == 'en':                      # alternate release: English title lettering
         report.append(SP.do_logo(rom))
+    _tb = SP.do_title_buttons(rom)
+    if _tb: report.append(_tb)
     import json
     json.dump({k: v for k, v in MSGADDR.items() if k}, open(out_path + '.msgs.json', 'w'))
     base = PATCH_DIR + 4 * len(dir_ents) + 1

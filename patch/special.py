@@ -127,16 +127,16 @@ def do_174(rom, R, I, bank, addr, en):
             for k, ch in enumerate(t): line[2*slot + k] = ch
         return ''.join(line).rstrip()
     EXTRA_EN = {
-        'S12B9': '⏎<18:04><1A>Will that be all right?■',
-        'S1374': '<1A>     Treatment will cost⏎⟪           <19>ヂ長） Gold⟫⏎<1B><18:04><1B>Is that all right?■',
-        'S1497': '§' + menu([(1, 'Buy'), (4, 'Cash'), (7, 'Heal'), (10, 'Opts'), (13, 'Exit')], 30) + '■',
-        'S14AF': '§' + menu([(1, 'Keys'), (5, 'Save'), (9, 'Speed'), (13, 'Back')], 30) + '■',
-        'S161B': '<1A><18:04>Anything else ya need?■',
-        'S1635': '⏎<18:04><1A>That it?■',
-        'S17DF': '§' + menu([(1, 'Buy'), (4, 'Cash'), (7, 'Heal'), (10, 'Opts'), (13, 'Exit')], 30) + '■',
-        'S17F7': '§' + menu([(1, 'Keys'), (5, 'Save'), (9, 'Speed'), (13, 'Back')], 30) + '■',
-        'S14D4': '§<1A>Set the message speed.<1B>⏎⏎' + menu([(3, 'Fast'), (7, '・'), (9, 'Normal')], 30) + '■',
-        'S1820': '§<1A>Set the message speed.⏎⏎<1B>' + menu([(3, 'Fast'), (7, '・'), (9, 'Normal')], 30) + '■',
+        'S12B9': '⏎<18:04><1A>Всё верно?■',
+        'S1374': '<1A>    Лечение обойдётся⏎⟪         в <19>ヂ長） зол.⟫⏎<1B><18:04><1B>Всё верно?■',
+        'S1497': '§' + menu([(1, 'Товар'), (4, 'Обмен'), (7, 'Леч.'), (10, 'Опции'), (13, 'Уйти')], 30) + '■',
+        'S14AF': '§' + menu([(1, 'Кнопки'), (5, 'Запись'), (9, 'Скор.'), (13, 'Уйти')], 30) + '■',
+        'S161B': '<1A><18:04>Ещё чё-то надо?■',
+        'S1635': '⏎<18:04><1A>Всё, берёшь?■',
+        'S17DF': '§' + menu([(1, 'Товар'), (4, 'Обмен'), (7, 'Леч.'), (10, 'Опции'), (13, 'Уйти')], 30) + '■',
+        'S17F7': '§' + menu([(1, 'Кнопки'), (5, 'Запись'), (9, 'Скор.'), (13, 'Уйти')], 30) + '■',
+        'S14D4': '§<1A>Скорость текста:<1B>⏎⏎' + menu([(3, 'Быстрая'), (7, '・'), (9, 'Обычная')], 30) + '■',
+        'S1820': '§<1A>Скорость текста:⏎⏎<1B>' + menu([(3, 'Быстрая'), (7, '・'), (9, 'Обычная')], 30) + '■',
     }
     heur = {a: mid for a, b, mid in msgs_for(R, I, bytes(o), '17#4')}
     starts = sorted(set(a for a in heur if 0x128C <= a < 0x190F and a not in (0x11CC, 0x15C3, 0x186B, 0x12BE, 0x1394, 0x14B0, 0x162B, 0x163A, 0x14D4, 0x1820, 0x17F8))
@@ -191,23 +191,45 @@ ITEMS = {0: 'SHORT SWD', 1: 'LONGSWORD', 2: 'FALCHION', 3: 'FLAME SWD', 4: 'LGT 
          70: 'BOMB L2', 71: 'BOMB L3', 72: 'ORANGE', 73: 'CHERRY', 74: 'APPLE', 75: 'ELIXIR'}
 for _i in range(10): ITEMS[37 + _i] = ITEMS[5 + _i]          # second copy of the armour/shield names
 
+def _ru_menus():
+    import ru_xlsx as _rx
+    return _rx.load_menus_ru()
+
+def _ru_ui(key, default):
+    return _ru_menus().get(('ui', key), default)
+
+_SMALL_CYR_SHARED = {
+    'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M',
+    'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X',
+}
+_SMALL_CYR_ORDER = 'БГДЖЗИЙЛПУФЦЧШЩЪЫЬЭЮЯЁ'
+_SMALL_CYR_IDX = {ch: 0x80 + i for i, ch in enumerate(_SMALL_CYR_ORDER)}
+
 def small_enc(s):
     out = bytearray()
     for c in s:
+        cu = c.upper()
         if c == ' ': out.append(0x20)
         elif c.isdigit(): out.append(0x10 + int(c))
+        elif cu in _SMALL_CYR_SHARED: out.append(0x21 + ord(_SMALL_CYR_SHARED[cu]) - ord('A'))
+        elif cu in _SMALL_CYR_IDX: out.append(_SMALL_CYR_IDX[cu])
         else: out.append(0x21 + ord(c) - ord('A'))
     return bytes(out)
 
 def do_157(rom):
+    items = dict(ITEMS)
+    for (_cat, _k), _v in _ru_menus().items():
+        if _cat == 'item' and _k.isdigit():
+            items[int(_k)] = _v
+    for _i in range(10): items[37 + _i] = items[5 + _i]
     key = (0x15, 7); s = STREAMS[key]
     o, _ = decompress(bytes(rom), s[2]); o = bytes(o)
     n = (o[0] | o[1] << 8) // 2
     ptrs = [o[2*i] | o[2*i+1] << 8 for i in range(n)]
     out = bytearray(2 * n); placed = {}; datas = {}
     for i, p in enumerate(ptrs):
-        if i in ITEMS:
-            datas[i] = small_enc(ITEMS[i]) + b'\x00'
+        if i in items:
+            datas[i] = small_enc(items[i]) + b'\x00'
         else:
             e = o.index(0, p) if p < len(o) else p
             datas[i] = o[p:e+1]
@@ -228,21 +250,22 @@ def do_157(rom):
 def do_names(rom):
     """names were 3-glyph strings at $00:F691/95/99 (pointer table inside stream 17#1).
     English names go to free space at $00:FF30 and the three pointers are patched in place."""
-    names = [small_enc(n) + b'\x00' for n in ('MAIL', 'TATTO', 'GAW')]
+    names = [small_enc(_ru_ui(k, d)) + b'\x00' for k, d in (('STATUS_MAIL', 'MAIL'), ('STATUS_TATTO', 'TATTO'), ('STATUS_GAW', 'GAW'))]
     base = 0xFF30; off = base - 0x8000
     assert all(b == 0x00 for b in rom[off:off+32])          # zero padding before the header
     ptrs = []; p = base
     for b in names:
         rom[p - 0x8000:p - 0x8000 + len(b)] = b; ptrs.append(p); p += len(b)
     key = (0x17, 1); s = STREAMS[key]
-    before, _ = decompress(bytes(rom), s[2])
+    o, _ = decompress(bytes(rom), s[2]); o = bytearray(o)
     old = bytes.fromhex('91f695f699f6')
-    i = rom.find(old, s[2], s[3]); assert i > 0
-    rom[i:i+6] = b''.join(q.to_bytes(2, 'little') for q in ptrs)
-    after, _ = decompress(bytes(rom), s[2])
-    j = bytes(before).find(old)
-    assert bytes(after[:j]) == bytes(before[:j]) and bytes(after[j+6:]) == bytes(before[j+6:])
-    return 'status names -> $00:%04X, pointers patched in 17#1' % base
+    j = o.find(old); assert j > 0
+    o[j:j+6] = b''.join(q.to_bytes(2, 'little') for q in ptrs)
+    g_old = b'GOLD:'
+    gi = o.find(g_old); assert gi > 0
+    o[gi:gi+5] = bytes((b + 0x20) & 0xFF for b in small_enc('ЗОЛ')) + b'/:'
+    n, slot = recompress_into(rom, key, o)
+    return 'status names -> $00:%04X, pointers + GOLD patched in 17#1 (%d/%d)' % (base, n, slot)
 
 # ------------------------------------------------------------------ status screen name box (01#16 frame tilemap)
 def do_weaponlabel(rom):
@@ -252,10 +275,33 @@ def do_weaponlabel(rom):
     row = [o[2*(15*32+c)] for c in range(32)]
     i = bytes(row).find(small_enc('SWORD') + b'\x00\x1a')
     assert i >= 0, bytes(row).hex()
-    for k, b in enumerate(small_enc('SWORD') + b'\x00\x1a'):
-        o[2*(15*32+i+k)] = b; o[2*(15*32+i+k)+1] = 0x20       # all white (the space slot was yellow)
+    # 1. Translate static status/inventory labels in 01#17
+    def put_label(r, c0, text):
+        for k, ch in enumerate(text):
+            if ch == ' ':
+                b = 0x00
+            elif ch == '.':
+                b = 0x0F
+            elif ch == ':':
+                b = 0x1A
+            else:
+                b = small_enc(ch)[0]
+            o[2*(r*32+c0+k)] = b
+            o[2*(r*32+c0+k)+1] = 0x20
+
+    put_label(4,  12, ' ИМЯ')
+    put_label(5,  24, 'СИЛ')
+    put_label(6,  24, 'ЗАЩ')
+    put_label(8,  24, 'ОЗ')
+    put_label(9,  24, 'ОМ')
+    put_label(13,  2, 'СНАРЯЖ.  ')
+    put_label(13, 22, 'ЛЕЧЕНИЕ ')
+    put_label(15,  2, 'ОРУЖИЕ')
+    put_label(18,  2, 'БРОНЯ ')
+    put_label(19, 22, 'ПРЕДМЕТЫ')
+    put_label(21,  2, 'ЩИТ   ')
     n, slot = recompress_into(rom, key, o)
-    # the label is redrawn per character (SWORD / M. ROD / ATTACK) by StatusLabel, hooked in 17#3
+    # the label is redrawn per character (МЕЧ / ПОСОХ / АТАКА) by StatusLabel, hooked in 17#3
     key3 = (0x17, 3); o3, _ = decompress(bytes(rom), STREAMS[key3][2]); o3 = bytearray(o3)
     # STZ $0731 / LDA $0202 / ASL / ADC #$0A / STA $0730 / LDA $0736 / PHA / LDA #0 / STA $0736 /
     # LDA #4 / LDY #$31 / JSL $00F1A4  ->  LDA $0736 / PHA / JSL StatusLabel / NOP x21 (compresses smaller)
@@ -297,16 +343,61 @@ def do_counter(rom):
     return '17#3   status item counter kana removed, save-list minutes zero-padded, recompressed %d/%d' % (n, slot)
 
 # ------------------------------------------------------------------ HUD enemy-HP label (02#0 glyphs $6D-$6E)
-FOE = ['####.####.####',
-       '#....#..#.#...',
-       '#....#..#.#...',
-       '###..#..#.###.',
-       '#....#..#.#...',
-       '#....#..#.#...',
-       '#....####.####']
+FOE = ['##..###..#..###',
+       '#.#.#.#.#.#.#..',
+       '#.#.#.#.#.#.#..',
+       '##..###.###.#..',
+       '#.#.#...#.#.#..',
+       '#.#.#...#.#.#..',
+       '##..#...#.#.#..']
+_SMALL_CYR_BOLD = {
+    'Б': ['######', '##....', '##....', '#####.', '##..##', '##..##', '#####.'],
+    'Г': ['######', '##..##', '##....', '##....', '##....', '##....', '##....'],
+    'Д': ['.####.', '.##.##', '.##.##', '.##.##', '.##.##', '######', '##..##'],
+    'Ж': ['##.#.##', '##.#.##', '.#####.', '..###..', '.#####.', '##.#.##', '##.#.##'],
+    'З': ['.####.', '##..##', '....##', '..###.', '....##', '##..##', '.####.'],
+    'И': ['##..##', '##..##', '##.###', '######', '###.##', '##..##', '##..##'],
+    'Й': ['.####.', '......', '##..##', '##.###', '######', '###.##', '##..##', '##..##'],
+    'Л': ['..####', '.##.##', '.##.##', '.##.##', '.##.##', '##..##', '##..##'],
+    'П': ['######', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##'],
+    'У': ['##..##', '##..##', '##..##', '.#####', '....##', '##..##', '.####.'],
+    'Ф': ['..###..', '.#####.', '##.#.##', '##.#.##', '.#####.', '..###..', '..###..'],
+    'Ц': ['##..##', '##..##', '##..##', '##..##', '##..##', '######', '....##'],
+    'Ч': ['##..##', '##..##', '##..##', '.#####', '....##', '....##', '....##'],
+    'Ш': ['##.#.##', '##.#.##', '##.#.##', '##.#.##', '##.#.##', '##.#.##', '#######'],
+    'Щ': ['##.#.##', '##.#.##', '##.#.##', '##.#.##', '##.#.##', '#######', '.....##'],
+    'Ъ': ['###....', '.##....', '.#####.', '.##..##', '.##..##', '.##..##', '.#####.'],
+    'Ы': ['##...##', '##...##', '####.##', '##.#.##', '##.#.##', '##.#.##', '####.##'],
+    'Ь': ['##....', '##....', '#####.', '##..##', '##..##', '##..##', '#####.'],
+    'Э': ['.####.', '##..##', '....##', '..####', '....##', '##..##', '.####.'],
+    'Ю': ['##.###.', '##.#.##', '##.#.##', '####.##', '##.#.##', '##.#.##', '##.###.'],
+    'Я': ['.#####', '##..##', '##..##', '.#####', '.##.##', '##..##', '##..##'],
+    'Ё': ['.##.##', '......', '######', '##....', '#####.', '##....', '##....', '######'],
+}
+
+def _draw_small_2bpp(rows):
+    px = [[0] * 8 for _ in range(8)]
+    r_off = 0 if len(rows) >= 8 else 1
+    for r, row in enumerate(rows[:8]):
+        for c, ch in enumerate(row[:7]):
+            if ch == '#' and r + r_off < 8:
+                px[r + r_off][c] = 2
+    for r in range(8):
+        for c in range(8):
+            if px[r][c] == 0 and any(0 <= r + dr < 8 and 0 <= c + dc < 8 and px[r + dr][c + dc] == 2
+                                     for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                px[r][c] = 1
+    b = bytearray(16)
+    for r in range(8):
+        for c in range(8):
+            v = px[r][c]
+            b[2 * r] |= (v & 1) << (7 - c); b[2 * r + 1] |= (v >> 1) << (7 - c)
+    return bytes(b)
+
 def do_hudlabel(rom):
     """the third HUD bar is labelled with two menu-font tiles ($6D,$6E: 'teki' = enemy) drawn in
-    colour 2 with a colour-1 outline, like the HP/MP letters.  Redraw them as FOE."""
+    colour 2 with a colour-1 outline, like the HP/MP letters.  Redraw them as FOE, and populate
+    slots $80-$95 with bold uppercase Russian Cyrillic matching the 8x8 menu font."""
     key = (0x02, 0); s = STREAMS[key]
     o, _ = decompress(bytes(rom), s[2]); o = bytearray(o)
     W = 16; px = [[0] * W for _ in range(8)]
@@ -325,8 +416,17 @@ def do_hudlabel(rom):
                 v = px[r][8 * t + c]
                 b[2 * r] |= (v & 1) << (7 - c); b[2 * r + 1] |= (v >> 1) << (7 - c)
         o[(0x6D + t) * 16:(0x6E + t) * 16] = b
+    for ch, idx in _SMALL_CYR_IDX.items():
+        o[idx * 16:(idx + 1) * 16] = _draw_small_2bpp(_SMALL_CYR_BOLD[ch])
     n, slot = recompress_into(rom, key, o)
-    return '02#0   HUD enemy label redrawn as FOE, recompressed %d/%d' % (n, slot)
+    # Also translate HUD HP/MP -> ОЗ/ОМ in 01#15 (row 24, cols 1-2 and 11-12)
+    k15 = (0x01, 15); o15, _ = decompress(bytes(rom), STREAMS[k15][2]); o15 = bytearray(o15)
+    for col, txt in ((1, 'ОЗ'), (11, 'ОМ')):
+        enc_t = small_enc(txt)
+        for i, b in enumerate(enc_t):
+            o15[24 * 64 + 2 * (col + i)] = b
+    n15, s15 = recompress_into(rom, k15, o15)
+    return '02#0   HUD labels ОЗ/ОМ/ВРАГ + bold Cyrillic 8x8 ($80-$95), 02#0 %d/%d, 01#15 %d/%d' % (n, slot, n15, s15)
 
 # ------------------------------------------------------------------ text embedded in resident code streams
 EMB_BASE = 0xF400                    # free space in bank $20 for the new strings and tables
@@ -346,13 +446,13 @@ def do_embedded(rom):
         o = lorom(0x20, addr); assert all(x == 0 for x in rom[o:o + len(b)]), '%04X not free' % addr
         rom[o:o + len(b)] = b; a = addr; addr += len(b); return a
     # 13#9 equip prompt
-    a = put(enc('Equip it?') + bytes([0x20, 0xFF]))
+    a = put(enc(_ru_ui('EQUIP_PROMPT', 'Equip it?')) + bytes([0x20, 0xFF]))
     key = (0x13, 9); o, _ = decompress(bytes(rom), STREAMS[key][2]); o = bytearray(o)
     _patch_code(o, bytes.fromhex('a97e8d3607a9bd8d3507a9bd8d3407'),
                 bytes.fromhex('a9208d3607a9%02x8d3507a9%02x8d3407' % (a >> 8, a & 0xFF)))
     n, slot = recompress_into(rom, key, o); out.append('13#9 equip prompt %d/%d' % (n, slot))
     # 17#3 monster card title
-    sa = put(small_enc('MON CARD') + b'\x00')       # 12 cells to the DEF column: MONSTER CARD runs into it
+    sa = put(small_enc(_ru_ui('MON_CARD', 'MON CARD')) + b'\x00')       # 12 cells to the DEF column: MONSTER CARD runs into it
     ta = put(sa.to_bytes(2, 'little'))
     key = (0x17, 3); o, _ = decompress(bytes(rom), STREAMS[key][2]); o = bytearray(o)
     _patch_code(o, bytes.fromhex('a92f8d3307a9468d3207a97e8d3607'),
@@ -365,7 +465,7 @@ def do_embedded(rom):
         p = (o[tab + 2 * i] | o[tab + 2 * i + 1] << 8) - 0x2000
         strs.append(bytes(o[p:o.index(0, p)]))
     assert strs[1] == bytes.fromhex('7d7e7f'), strs
-    strs[1] = small_enc('DWARF')
+    strs[1] = small_enc(_ru_ui('DWARF', 'DWARF'))
     ptrs = [put(x + b'\x00') for x in strs]
     ta = put(b''.join(q.to_bytes(2, 'little') for q in ptrs))
     _patch_code(o, bytes.fromhex('a97e8d3607c220a9a9288d3207'),
@@ -385,7 +485,8 @@ def do_savelist(rom):
     k13 = (0x13, 9); o13, _ = decompress(bytes(rom), STREAMS[k13][2]); o13 = bytearray(o13)
     base = 0xB000 + len(o13)
     ptrs = []
-    for name in AREAS:
+    areas = [_ru_menus().get(('area', str(i)), a) for i, a in enumerate(AREAS)]
+    for name in areas:
         ptrs.append(0xB000 + len(o13)); o13 += enc(name) + b'\x20\xff'
     assert 0xB000 + len(o13) <= 0xC000
     k17 = (0x17, 3); o17, _ = decompress(bytes(rom), STREAMS[k17][2]); o17 = bytearray(o17)
@@ -510,21 +611,210 @@ def do_logo(rom):
     c2 = recompress_into(rom, (0x1B, 7), bytes(mp))
     return 'title logo (English): %d tiles; 1B#5 %d/%d, 1B#7 %d/%d' % (used + 1, c1[0], c1[1], c2[0], c2[1])
 
+def do_title_buttons(rom):
+    """Replace START (72x24) and CONTINUE (104x24) in 1C#5 + 1B#8 from logo/title_start.png
+    and logo/title_continue.png if present."""
+    import os
+    from PIL import Image
+    import numpy as np
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+    p_start = os.path.join(root, 'logo', 'title_start.png')
+    p_cont  = os.path.join(root, 'logo', 'title_continue.png')
+    if not os.path.exists(p_start) and not os.path.exists(p_cont):
+        return None
+
+    PAL_START = [
+        (0,0,136),(252,166,252),(253,242,254),(250,145,237),(250,99,231),(251,22,161),(247,18,153),
+        (207,4,83),(225,3,104),(253,76,202),(251,74,204),(103,1,9),(180,10,100),(150,10,80),(120,10,60),(101,4,134),
+    ]
+    PAL_CONT = [
+        (0,0,136),(160,231,252),(252,254,251),(140,219,249),(125,190,251),(78,136,231),(54,111,215),
+        (12,69,169),(11,61,163),(113,177,251),(112,183,250),(3,4,4),(40,90,180),(30,70,150),(20,50,120),(7,11,152),
+    ]
+
+    def load_indices(path, w_exp, h_exp, pal):
+        im = Image.open(path)
+        assert im.size == (w_exp, h_exp), f'{path}: expected {w_exp}x{h_exp}, got {im.size}'
+        if im.mode == 'P':
+            arr = np.array(im, dtype=np.uint8)
+            assert arr.max() < 16, f'{path}: palette index >= 16'
+            return arr
+        rgba = np.array(im.convert('RGBA'), dtype=np.int32)
+        rgb, alpha = rgba[..., :3], rgba[..., 3]
+        bg = (alpha < 128) | ((rgb[..., 2] > rgb[..., 0] + rgb[..., 1] + 20) & (rgb[..., 0] < 40) & (rgb[..., 1] < 40))
+        p_arr = np.array(pal[1:], dtype=np.int32)  # 15x3 for indices 1..15
+        diff = rgb[:, :, None, :] - p_arr[None, None, :, :]
+        nearest = (diff * diff).sum(axis=-1).argmin(axis=-1) + 1
+        out = np.where(bg, 0, nearest).astype(np.uint8)
+        return out
+
+    def enc4(g):
+        t = bytearray(32)
+        for y in range(8):
+            p0 = p1 = p2 = p3 = 0
+            for x in range(8):
+                v = int(g[y, x]) & 0x0F
+                b = 7 - x
+                p0 |= ((v >> 0) & 1) << b
+                p1 |= ((v >> 1) & 1) << b
+                p2 |= ((v >> 2) & 1) << b
+                p3 |= ((v >> 3) & 1) << b
+            t[2*y], t[2*y+1], t[16+2*y], t[16+2*y+1] = p0, p1, p2, p3
+        return bytes(t)
+
+    mp, _ = decompress(bytes(rom), STREAMS[(0x1B, 8)][2]); mp = bytearray(mp)
+    ts, _ = decompress(bytes(rom), STREAMS[(0x1C, 5)][2]); ts = bytearray(ts)
+
+    # Free slots: only the exact 60 original START and CONTINUE tiles in 1C#5
+    free = [
+        0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B,
+        0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B,
+        0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
+        0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+        0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56,
+        0x65, 0x66
+    ]
+    for t in free:
+        ts[t*32:(t+1)*32] = bytes(32)
+
+    tiles = {bytes(32): 0x30}  # transparent/empty background tile (0x0130 in 1B#8)
+    fi = 0
+
+    def place(arr, c0, w_tiles, pal_id):
+        nonlocal fi
+        for r in range(3):
+            for c in range(w_tiles):
+                tb = enc4(arr[r*8:(r+1)*8, c*8:(c+1)*8])
+                if tb not in tiles:
+                    assert fi < len(free), 'title buttons: out of tile slots in 1C#5'
+                    slot = free[fi]; fi += 1
+                    tiles[tb] = slot
+                    ts[slot*32:(slot+1)*32] = tb
+                tid = tiles[tb]
+                w = 0x0130 if tid == 0x30 else ((pal_id << 10) | 0x0100 | tid)
+                a = 2 * ((20 + r) * 32 + (c0 + c))
+                mp[a] = w & 0xFF; mp[a + 1] = w >> 8
+
+    if os.path.exists(p_start):
+        place(load_indices(p_start, 72, 24, PAL_START), 3, 9, 2)
+    if os.path.exists(p_cont):
+        place(load_indices(p_cont, 104, 24, PAL_CONT), 17, 13, 4)
+
+    s5 = STREAMS[(0x1C, 5)]
+    c = compress_opt(bytes(ts), bytes(rom[s5[2]:s5[2]+2]), skip_runs=True)
+    target_len = s5[3] - s5[2]
+    assert len(c) <= target_len, f'1C#5: {len(c)} > {target_len}'
+    if len(c) < target_len:
+        # $00:C4C2 -> $00:C530 reads 1C#6 (title sprite palettes) directly from the ROM pointer
+        # left in $00..$02 right after decompressing 1C#5, so 1C#5 must end at s5[3] exactly.
+        tokens = []
+        pos = 2
+        out_buf = bytearray()
+        while pos < len(c):
+            b = c[pos]; pos += 1
+            if b == 0:
+                break
+            hi = b >> 4
+            if hi <= 1:
+                raw = c[pos:pos+b]; pos += b
+                out_buf += raw
+                tokens.append(['L', raw])
+            elif hi <= 3:
+                n = ((b & 0x1F) << 8) | c[pos]; pos += 1
+                raw = c[pos:pos+n]; pos += n
+                out_buf += raw
+                tokens.append(['LL', c[pos-2-n:pos], raw])
+            elif hi == 4:
+                n = (b & 0xF) + 4; v = c[pos]; pos += 1
+                dec = bytes([v]) * n
+                out_buf += dec
+                tokens.append(['R', bytes([b, v]), dec])
+            elif hi == 5:
+                n = (((b & 0xF) << 8) | c[pos]) + 4; pos += 1; v = c[pos]; pos += 1
+                dec = bytes([v]) * n
+                out_buf += dec
+                tokens.append(['R', bytes([b, (n-4) & 0xFF, v]), dec])
+            elif hi >= 8:
+                start_pos = pos - 1
+                n = 4 + ((b >> 5) & 3); off = ((b & 0x1F) << 8) | c[pos]; pos += 1
+                s = len(out_buf) - off
+                dec = bytearray()
+                for i in range(n):
+                    dec.append(out_buf[s + i] if s + i < len(out_buf) else dec[s + i - len(out_buf)])
+                last_src = s; last_len = n
+                out_buf += dec
+                while pos < len(c) and 0x60 <= c[pos] <= 0x7F:
+                    cb = c[pos]; pos += 1
+                    cn = cb & 0x1F
+                    last_src += last_len
+                    for i in range(cn):
+                        b_val = out_buf[last_src + i] if last_src + i < len(out_buf) else dec[last_src + i - (len(out_buf) - len(dec))]
+                        dec.append(b_val)
+                        out_buf.append(b_val)
+                    last_len = cn
+                tokens.append(['M', c[start_pos:pos], bytes(dec)])
+        cur_len = len(c)
+        for idx, tok in enumerate(tokens):
+            if cur_len >= target_len:
+                break
+            if tok[0] in ('R', 'M') and len(tok[2]) <= 0x1F:
+                gain = (1 + len(tok[2])) - len(tok[1])
+                if gain > 0 and cur_len + gain <= target_len:
+                    tokens[idx] = ['L', tok[2]]
+                    cur_len += gain
+        i = 0
+        while cur_len < target_len and i < len(tokens):
+            tok = tokens[i]
+            if tok[0] == 'L' and len(tok[1]) >= 2:
+                raw = tok[1]
+                tokens[i:i+1] = [['L', raw[:1]], ['L', raw[1:]]]
+                cur_len += 1
+                i += 1
+            else:
+                i += 1
+        out_c = bytearray(c[:2])
+        for tok in tokens:
+            if tok[0] == 'L':
+                out_c.append(len(tok[1]))
+                out_c += tok[1]
+            else:
+                out_c += tok[1]
+        out_c.append(0)
+        c = bytes(out_c)
+        assert len(c) == target_len, f'1C#5 pad failed: {len(c)} != {target_len}'
+        dec_chk, end_chk = decompress(c, 0)
+        assert dec_chk == bytes(ts) and end_chk == target_len
+    rom[s5[2]:s5[2]+len(c)] = c
+    c1, sl1 = len(c), target_len
+    s8 = STREAMS[(0x1B, 8)]
+    c_mp = compress_opt(bytes(mp), bytes(rom[s8[2]:s8[2]+2]), window=4, skip_runs=True)
+    assert len(c_mp) <= s8[3] - s8[2], f'1B#8: {len(c_mp)} > {s8[3]-s8[2]}'
+    rom[s8[2]:s8[2]+len(c_mp)] = c_mp
+    c2, sl2 = len(c_mp), s8[3] - s8[2]
+    return f'title buttons: {len(tiles)-1} tiles; 1C#5 {c1}/{sl1}, 1B#8 {c2}/{sl2}'
+
 # ------------------------------------------------------------------ 0C#9: shop KEYS (controls) screen
 def do_keys(rom):
-    """The controls screen is a 32x32 tile map whose letter tiles are ASCII - 0x20.  The bottom row
-    still had katakana: ケッテイ (confirm) and キャンセル (cancel).  Same layout as the rows above:
-    label, dots, then the button letter in the same column."""
+    """The controls screen is a 32x32 tile map whose letter tiles are ASCII - 0x20.  Translate
+    both the action labels (JUMP/DEFENCE/CHANGE/ATTACK/ITEM MODE/STAGE SEL) and CONFIRM/CANCEL."""
     key = (0x0C, 9)
     o, _ = decompress(bytes(rom), STREAMS[key][2]); o = bytearray(o)
-    row = 0x5C0
-    def put(col, text):
+    def put_at(r, col, text):
+        base = r * 64
         for i, ch in enumerate(text):
-            a = row + 2 * (col + i)
-            hi = o[a + 1] & 0xFC                       # keep the palette/priority bits of the cell
-            t = 0x0F if ch == '.' else ord(ch) - 0x20
-            o[a] = t & 0xFF; o[a + 1] = hi | (t >> 8)
-    put(3, 'CONFIRM....')                          # ....B stays in place
-    put(17, 'CANCEL.....')                         # .....Y stays in place
+            a = base + 2 * (col + i)
+            t = 0x0F if ch == '.' else (0x00 if ch == ' ' else small_enc(ch)[0])
+            o[a] = t & 0xFF; o[a + 1] = 0x20 | (t >> 8)
+    put_at(20, 3,  'ПРЫЖОК.....')
+    put_at(21, 3,  'ЗАЩИТА.....')
+    put_at(22, 3,  'СМЕНА......')
+    put_at(20, 17, 'АТАКА......')
+    put_at(21, 17, 'ПРЕДМЕТЫ...')
+    put_at(22, 17, 'ВЫБОР ЭТАПА')
+    _c_txt = _ru_ui('KEYS_CONFIRM', 'CONFIRM').upper()[:11].ljust(11, '.')
+    _x_txt = _ru_ui('KEYS_CANCEL', 'CANCEL').upper()[:11].ljust(11, '.')
+    put_at(23, 3, _c_txt)                                 # ....B stays in place
+    put_at(23, 17, _x_txt)                                # .....Y stays in place
     n, slot = recompress_into(rom, key, bytes(o))
-    return 'keys screen: CONFIRM / CANCEL (0C#9 %d/%d)' % (n, slot)
+    return 'keys screen: RU labels + CONFIRM / CANCEL (0C#9 %d/%d)' % (n, slot)

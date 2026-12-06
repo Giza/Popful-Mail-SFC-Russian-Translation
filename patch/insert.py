@@ -7,7 +7,12 @@ exec(open(os.path.join(ROOT, 'tools', 'extract.py'), encoding='utf-8').read())
 exec(open(os.path.join(ROOT, 'tools', 'tok2.py'), encoding='utf-8').read())
 from build import char_code
 
-PORTRAIT = {'Mail': 0x08, 'Tatto': 0x09, 'Gaw': 0x0A, 'NARR': 0x04}
+PORTRAIT = {
+    'Mail': 0x08, 'Мейл': 0x08, 'Мэйл': 0x08, 'メイル': 0x08,
+    'Tatto': 0x09, 'Татт': 0x09, 'Татто': 0x09, 'タット': 0x09,
+    'Gaw': 0x0A, 'Гау': 0x0A, 'ガウ': 0x0A,
+    'NARR': 0x04, 'Рассказчик': 0x04, 'Наре': 0x04, 'Автор': 0x04, 'ナレ': 0x04,
+}
 PORT_JP = {0x08, 0x09, 0x0A, 0x04}
 FREE_CMDS = {0x0B, 0x13}            # line break / pause: not aligned between JP and EN
 
@@ -16,6 +21,10 @@ def load_names():
     for line in open(os.path.join(HERE, 'names.tsv'), encoding='utf-8'):
         if line.strip() and not line.startswith('#'):
             jp, en = line.rstrip('\n').split('\t'); m[jp] = en
+    import ru_xlsx as _ru_xlsx
+    for (_cat, _key), _val in _ru_xlsx.load_menus_ru().items():
+        if _cat == 'name':
+            m[_key] = _val
     return m
 NAMES = load_names()
 
@@ -132,6 +141,13 @@ if os.path.exists(_sp):
         if _l.strip() and not _l.startswith('#'):
             _k, _a, _b, _e = _l.rstrip('\n').split('\t')
             SUBST[(_k, int(_a, 16))] = (int(_b, 16), _e)
+import ru_xlsx as _ru_xlsx
+for (_cat, _key), _val in _ru_xlsx.load_menus_ru().items():
+    if _cat == 'substr' and ':' in _key:
+        _sk, _ah = _key.split(':', 1)
+        _ak = (_sk, int(_ah, 16))
+        if _ak in SUBST:
+            SUBST[_ak] = (SUBST[_ak][0], _val)
 
 def encode_simple(e):
     """English with only ⏎ ⏸ « » <18:xx> <cc> tokens -> bytes"""
@@ -233,7 +249,7 @@ def build_text_block(o, key, msgs, en, base_addr, base=0xC000, table=None, n_ent
                 e = en.get(mid, '=')
                 lead = '§' if e.startswith('§') else ''
                 if e.lstrip('§').startswith(junk): en = dict(en); en[mid] = lead + e.lstrip('§')[len(junk):]
-                elif e.lstrip('§')[:1] and ord(e.lstrip('§')[0]) > 0x7F and not e.startswith('!MANUAL!') and not e.lstrip('§').startswith(('【', '〔', '{', '¦', '■', '▼', '⏎')):
+                elif e.lstrip('§')[:1] and ('\u3000' <= e.lstrip('§')[0] <= '\u9fff' or '\uff00' <= e.lstrip('§')[0] <= '\uffef') and not e.startswith('!MANUAL!') and not e.lstrip('§').startswith(('【', '〔', '{', '¦', '■', '▼', '⏎')):
                     B.warn.append('%s: split-command junk %r not in English' % (mid, junk))
                 break
         for (p_, e_) in spans:
@@ -353,7 +369,7 @@ def emit_message(B, o, a, b, e, mid, pre=None):
             n = 0
             while n < len(junk) and et[k+1][1][n:n+1] == junk[n]: n += 1
             et[k+1] = ('text', et[k+1][1][n:])
-            if et[k+1][1][:1] and ord(et[k+1][1][0]) > 0x7F: B.warn.append('%s: stray %r after <%02X>' % (mid, et[k+1][1][:3], r[1]))
+            if et[k+1][1][:1] and ('\u3000' <= et[k+1][1][0] <= '\u9fff' or '\uff00' <= et[k+1][1][0] <= '\uffef'): B.warn.append('%s: stray %r after <%02X>' % (mid, et[k+1][1][:3], r[1]))
     for k, t in enumerate(et):
         if t[0] == 'join':
             if pending: B.mark(pending.pop(0))

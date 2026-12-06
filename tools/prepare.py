@@ -31,7 +31,7 @@ def main():
     if not os.path.exists(src):
         print('decoding the message index from the ROM (once)...')
         subprocess.run([sys.executable, os.path.join('tools', 'build_src.py')], cwd=ROOT, check=True,
-                       stdout=subprocess.DEVNULL, env=dict(os.environ, PM_ROM=ROM))
+                       stdout=subprocess.DEVNULL, env=dict(os.environ, PM_ROM=ROM, PYTHONIOENCODING='utf-8'))
 
 
 if __name__ == '__main__':

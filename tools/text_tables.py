@@ -29,7 +29,7 @@ import build as _build
 JROM = open(_build.SRC, 'rb').read()
 STR = {(s[0], s[1]): s for s in pickle.load(open('out/streams.pkl', 'rb'))}
 def DEC(k): return bytes(decompress(JROM, STR[k][2])[0])
-_SMNS = {}; exec(open('tools/smallfont.py').read(), _SMNS); smdec = _SMNS['dec']
+_SMNS = {}; exec(open('tools/smallfont.py', encoding='utf-8').read(), _SMNS); smdec = _SMNS['dec']
 import importlib, io, contextlib
 with contextlib.redirect_stdout(io.StringIO()):
     dr = importlib.import_module('dryrun')

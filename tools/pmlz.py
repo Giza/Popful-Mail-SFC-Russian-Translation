@@ -85,23 +85,43 @@ def compress(data, header=b'\x00\x00'):
 
 def compress_opt(data, header=b'\x00\x00', window=512, skip_runs=False):
     """Optimal-parse version of compress() (dynamic programming over byte costs); slower, a little smaller."""
+    data = bytes(data)
     n = len(data); INF = 1 << 30
-    # longest match for every position (candidates from a 3-byte hash, up to `window` most recent)
+    # Longest match at each position, using the most recent source to break ties.
     table = {}; best = [(0, 0)] * n
     run = [1] * (n + 1)
     for i in range(n - 2, -1, -1):
         run[i] = run[i + 1] + 1 if data[i] == data[i + 1] else 1
     for i in range(n):
-        if i + 4 <= n and not (skip_runs and run[i] >= 64):   # skip_runs: no slow match search inside long runs of one byte
-            key = bytes(data[i:i+3]); bl, bo = 0, 0
-            for j in reversed(table.get(key, [])[-window:]):
+        if i + 3 > n:
+            break
+        key = data[i:i+3]
+        positions = table.setdefault(key, [])
+        if i + 4 <= n and not (skip_runs and run[i] >= 64):
+            full = data[i:i+0x3FF]
+            prefix = full[:4]
+            bl, bo = 0, 0
+            for j in reversed(positions[-window:]):
                 off = i - j
-                if off > 0x1FFF: break
-                l = 0
-                while i + l < n and data[j + l] == data[i + l] and l < 0x3FF: l += 1
-                if l > bl: bl, bo = l, off
+                if off > 0x1FFF:
+                    break
+                # Reject matches that cannot beat the current best in one byte comparison.
+                if not data.startswith(prefix, j):
+                    continue
+                if data.startswith(full, j):
+                    bl, bo = len(full), off
+                    break
+                lo, hi = len(prefix), len(full) - 1
+                while lo < hi:
+                    mid = (lo + hi + 1) // 2
+                    if data.startswith(full[:mid], j):
+                        lo = mid
+                    else:
+                        hi = mid - 1
+                bl, bo = lo, off
+                prefix = full[:bl + 1]
             best[i] = (bl, bo)
-        if i + 3 <= n: table.setdefault(bytes(data[i:i+3]), []).append(i)
+        positions.append(i)
     def mcost(l): return 2 + (max(0, l - 7) + 30) // 31
     cost = [INF] * (n + 1); cost[n] = 1; choice = [None] * (n + 1)
     for i in range(n - 1, -1, -1):
